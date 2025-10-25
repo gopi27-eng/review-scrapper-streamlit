@@ -1,49 +1,46 @@
-# 1. Base Image: Use a lightweight official Python image
-# Python 3.11 is modern and stable
-FROM python:3.11-slim
+# Assuming your base image is suitable (e.g., python:3.10-slim or similar)
+# If you didn't provide a Dockerfile, this is a standard template for a Python Streamlit app.
 
-# 2. Set Environment Variables
-# Ensures Python output is sent directly to the terminal/logs (good for debugging)
-ENV PYTHONUNBUFFERED 1
-# Set the port the Streamlit application will listen on (Default Streamlit port)
-ENV STREAMLIT_SERVER_PORT=8501
-ENV PORT=8501
+# Use a stable Debian-based Python image
+FROM python:3.10-slim
 
-# 3. Set Working Directory inside the container
+# Set the working directory
 WORKDIR /app
 
-# 4. Copy and Install Dependencies
-# Copy only requirements.txt first. This step is cached, speeding up future builds.
-COPY requirements.txt /app/
-
-# --- START: Added Step to Install System Build Tools AND Chromium Dependencies ---
-# This single layer installs C-compilers (for psycopg2) AND Chromium (for Selenium)
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    # Dependencies for psycopg2 (PostgreSQL C extensions)
-    build-essential \
-    libpq-dev \
-    # Dependencies for Selenium/Chromium Driver to fix Status 127 error
-    chromium \
+# --- START: CRITICAL FIX FOR SELENIUM BROWSER BINARY ---
+# Install necessary dependencies for a headless Chromium browser
+# This step resolves the "cannot find Chrome binary" error on Render.
+RUN apt-get update && apt-get install -y \
+    wget \
+    gnupg \
+    unzip \
     libnss3 \
-    libxss1 \
-    libappindicator3-1 \
-    fonts-liberation && \
-    # Critical: Cleanup to keep image size small
-    rm -rf /var/lib/apt/lists/*
-# --- END: Added System Build Tools AND Chromium Dependencies ---
+    libgconf-2-4 \
+    libxtst6 \
+    libasound2 \
+    libatk-bridge2.0-0 \
+    libgtk-3-0 \
+    chromium \
+    --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+    
+# NOTE: The 'chromium' package is used instead of 'google-chrome-stable' 
+# because it's usually better supported in minimalist Docker images.
 
-# Install all necessary Python packages (Streamlit, scikit-learn, etc.)
+# Set environment variable to point to the Chromium binary location
+ENV CHROME_BIN=/usr/bin/chromium
+# --- END: CRITICAL FIX ---
+
+
+# Copy the requirements file and install dependencies
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 5. Copy Application Code
-# Copy the rest of the project files (src/, .env, main_app.py, etc.) into the container
-COPY . /app/
+# Copy the rest of the application code
+COPY . .
 
-# 6. Expose Port
-# Inform Docker that the container will listen on the Streamlit default port
+# Expose the Streamlit port
 EXPOSE 8501
 
-# 7. Startup Command
-# This command is executed when the container starts.
-CMD ["streamlit", "run", "app.py", "--server.port", "8501", "--server.enableCORS", "false"]
+# Command to run the Streamlit application
+CMD ["streamlit", "run", "app.py"]
