@@ -7,27 +7,26 @@ FROM python:3.10-slim
 # Set the working directory
 WORKDIR /app
 
-# --- START: CRITICAL FIX FOR SELENIUM BROWSER BINARY ---
-# Install necessary dependencies for a headless Chromium browser
-# This step resolves the "cannot find Chrome binary" error on Render.
+# --- START: CRITICAL FIX FOR SELENIUM BROWSER BINARY (The most robust version) ---
+# Install the minimal required dependencies for headless browser execution.
+# This ensures that all necessary shared libraries for Chromium are present.
 RUN apt-get update && apt-get install -y \
     wget \
-    gnupg \
     unzip \
+    # Key dependencies for running headless mode:
     libnss3 \
-    libgconf-2-4 \
-    libxtst6 \
-    libasound2 \
+    libxss1 \
     libatk-bridge2.0-0 \
     libgtk-3-0 \
+    libasound2 \
+    libgbm-dev \
+    # Install the Chromium browser package
     chromium \
     --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
     
-# NOTE: The 'chromium' package is used instead of 'google-chrome-stable' 
-# because it's usually better supported in minimalist Docker images.
-
 # Set environment variable to point to the Chromium binary location
+# This is crucial for Selenium/Chromedriver to find the browser executable.
 ENV CHROME_BIN=/usr/bin/chromium
 # --- END: CRITICAL FIX ---
 
