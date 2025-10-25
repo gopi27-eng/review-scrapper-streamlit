@@ -8,6 +8,9 @@ import os, sys
 import time
 from selenium.webdriver.chrome.options import Options
 from urllib.parse import quote
+# New Import
+from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.chrome.service import Service as ChromeService
 
 
 class ScrapeReviews:
@@ -27,7 +30,11 @@ class ScrapeReviews:
         # --- END: FIX ---
         
         # Start a new Chrome browser session
-        self.driver = webdriver.Chrome(options=options)
+        # --- START: FIX FOR WebDriverException IN DEPLOYMENT (Render) ---
+        # Use ChromeService with ChromeDriverManager to ensure the correct path to chromedriver is found,
+        # which resolves the "Can not connect to the Service" error.
+        self.driver = webdriver.Chrome(service=ChromeService(ChromeDriverManager().install()), options=options)
+        # --- END: FIX ---
 
         self.product_name = product_name
         self.no_of_products = no_of_products
@@ -218,7 +225,6 @@ class ScrapeReviews:
                 else:
                     product_urls.pop(review_len)
 
-            self.driver.quit()
 
             data = pd.concat(product_details, axis=0)
             
@@ -238,3 +244,7 @@ class ScrapeReviews:
 
         except Exception as e:
             raise CustomException(e, sys)
+        finally:
+            # Crucial: Ensure the driver is quit even if an error occurs mid-scraping
+            if hasattr(self, 'driver') and self.driver:
+                self.driver.quit()
